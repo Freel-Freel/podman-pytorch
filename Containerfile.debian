@@ -1,0 +1,54 @@
+#FROM rocm/pytorch:latest
+
+FROM debian:13.2-slim
+
+#ENV BUILD_TARGET="cuda"
+ENV FLASH_ATTENTION_SKIP_CUDA_BUILD="TRUE"
+ENV CMAKE_ARGS="-DUSE_MKLDNN=OFF" 
+
+# cache pip
+#ARG TMPDIR="/tmp_pip"
+
+RUN echo "|--> Set Yandex repos" \
+    && echo "deb http://mirror.yandex.ru/debian/ trixie main non-free-firmware" > /etc/apt/sources.list \
+    && echo "deb-src http://mirror.yandex.ru/debian/ trixie main non-free-firmware\n" >> /etc/apt/sources.list \
+    && echo "deb http://mirror.yandex.ru/debian-security trixie-security main non-free-firmware" >> /etc/apt/sources.list \
+    && echo "deb-src http://mirror.yandex.ru/debian-security trixie-security main non-free-firmware\n" >> /etc/apt/sources.list \
+    && echo "deb http://mirror.yandex.ru/debian/ trixie-updates main non-free-firmware" >> /etc/apt/sources.list \
+    && echo "deb-src http://mirror.yandex.ru/debian/ trixie-updates main non-free-firmware" >> /etc/apt/sources.list \
+    && echo "|--> Clean repos" \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN echo "|--> Updating" \
+    && apt-get update && apt-get upgrade -y \
+    && echo "|--> Install utils" \
+    && apt-get install ca-certificates tzdata git -y\
+    && echo "|--> Install python3" \
+    && apt-get install python3 python3-pip -y \
+    && echo "|--> Clean cache" \
+    && rm -rf /var/cache/apt/archives/*
+
+
+COPY requirements_debian.txt requirements.txt
+
+RUN echo "|--> Update python utils" \
+    && pip install --no-cache-dir --break-system-packages -r requirements.txt --extra-index-url https://mirror.yandex.ru/pypi/web/simple/ 
+#RUN echo "|--> Update python utils" \
+#    && pip install -U --no-cache-dir --break-system-packages pip utils setuptools wheel packaging ninja \
+#    && echo "|--> Install PyTorch==2.6.0" \
+#    && pip install -U --no-cache-dir --break-system-packages -r requirements.txt
+
+# set working dir
+WORKDIR /workspace/app
+
+# ENTRYPOINT
+ENTRYPOINT ["python3", "-c", "import torch; print(torch.cuda._is_compiled())"]
+
+#CMD  ["/bin/bash"]
+
+
+# --cache-dir=$TMPDIR --build $TMPDIR
+# export TMPDIR='/home/vagrant/tmp_pip'
+# pip install -U --no-cache-dir --break-system-packages torch==2.6.0
+# pip install -v --timeout 120 --trusted-host 192.168.88.203 -U -i http://192.168.88.203:3141/root/pypi/+simple/ torch==2.6.0
